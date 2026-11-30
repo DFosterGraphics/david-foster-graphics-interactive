@@ -42,6 +42,14 @@ svg.page{position:absolute;top:0;height:100%;display:block;overflow:hidden}
 #chip button{background:none;border:0;color:#A39C90;font-size:18px;line-height:1;width:32px;height:32px;border-radius:50%;cursor:pointer}
 #hint{display:flex;padding:10px 18px;color:#A39C90;opacity:0;transition:opacity .5s;pointer-events:none}
 #hint.on{opacity:1}
+.cue{pointer-events:none}
+.cue .cue-hand{animation:cueHand 1.8s ease-in-out infinite}
+.cue .cue-up{animation:cueUp 1.8s ease-in-out infinite}
+.cue .cue-dash{animation:cueDash .9s linear infinite}
+@keyframes cueHand{0%,100%{transform:translateY(3px)}50%{transform:translateY(-3px)}}
+@keyframes cueUp{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes cueDash{to{stroke-dashoffset:-12.4}}
+@media (prefers-reduced-motion: reduce){.cue *{animation:none!important}}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#A39C90;font-size:14px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-aspect-ratio:1/1){#dots{display:none}#chip,#hint{font-size:13px}}
@@ -278,8 +286,42 @@ function renderEra(pg,fx,c){
     c.text.forEach(t=>t.style.opacity=tp*o)});
 }
 
+/* ---------- swipe / scroll cue on the cover ---------- */
+function setupCue(){
+  const cov=pages[0],old=cov.querySelector('[id$="-swipe"]');if(!old)return null;
+  const r=bb(cov,old);old.style.display='none';
+  const touch=!matchMedia('(hover: hover)').matches;
+  const label=touch?'SWIPE UP TO MOVE RIGHT':'SCROLL DOWN TO MOVE RIGHT';
+  const h=r.h,fs=h/0.72,u=h/11;            // u: icon unit, sized to the old text
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','cue');
+  g.innerHTML=`<text x="0" y="0" text-anchor="end" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-weight="700" font-size="${fs}" letter-spacing="${fs*0.12}" fill="#EDE6DA">${label}</text>`;
+  cov.appendChild(g);
+  const tw=g.querySelector('text').getBBox().width;
+  const ink='#EDE6DA',sw=1.6*u;
+  // hand (index finger up) on a 24-unit grid, an up chevron over the fingertip, then a dashed arrow to the right
+  const icon=`
+   <g class="cue-hand" transform="translate(0 0)">
+     <path d="M9 15V5.2a1.8 1.8 0 0 1 3.6 0V12.5M12.6 11.2V9.8a1.7 1.7 0 0 1 3.4 0v2.4M16 11.6v-.9a1.7 1.7 0 0 1 3.4 0v1.6M19.4 12.4a1.7 1.7 0 0 1 3.4 0v5.4c0 4.4-3 7.4-7.1 7.4h-2.1c-2.5 0-4-1-5.6-3l-3.9-4.6c-.9-1.2.6-2.7 1.9-1.8L9 18.6"
+       fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+     <path class="cue-up" d="M7.6 -1.2 10.8 -4.4 14 -1.2" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+   </g>
+   <path class="cue-dash" d="M28 12H50" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+   <path d="M47 8.6 51 12 47 15.4" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const ig=document.createElementNS(NS,'g');ig.innerHTML=icon;g.appendChild(ig);
+  const s=(h*3.4)/30,iw=52*s,gap=fs*0.9;   // icon about 3.4x the cap height
+  if(DESK){   // wide cover: start where the old cue started and run right, clear of the deck
+    const t=g.querySelector('text');t.setAttribute('text-anchor','start');t.setAttribute('x',iw+gap);
+    ig.setAttribute('transform',`translate(0 ${-h*2.55}) scale(${s})`);
+    g.setAttribute('transform',`translate(${Math.min(r.x,PW-48-iw-gap-tw)} ${r.y+r.h})`);
+  }else{
+    ig.setAttribute('transform',`translate(${-tw-gap-iw} ${-h*2.55}) scale(${s})`);
+    g.setAttribute('transform',`translate(${r.x+r.w} ${r.y+r.h})`);
+  }
+  return g;
+}
+
 /* ---------- opener: cover + table ---------- */
-let OP=null;
+let OP=null,OPcue=null;
 function decomp(m){const sx=Math.hypot(m.a,m.b),th=Math.atan2(m.b,m.a),sy=(m.a*m.d-m.b*m.c)/sx;return{sx,sy,th}}
 function setupOpener(){
   const cov=pages[0],tab=pages[1],o={cov,tab};
@@ -360,6 +402,7 @@ function renderOpener(t,now){
   const qs=ease(clamp(q/0.55));
   o.sign.forEach(g=>{g.setAttribute('transform',`translate(0 ${qs*PH*0.55})`);g.style.opacity=1-qs});
   o.covText.forEach(e=>e.style.opacity=1-clamp(q/0.3));
+  if(OPcue)OPcue.style.opacity=1-clamp(q/0.2);
   const qf=ease(clamp((q-0.06)/0.8)),amp=1-clamp(q/0.5);
   o.pairs.forEach(p=>{
     const bob=bobOf(p,now,reduce?0:1);
@@ -441,6 +484,7 @@ getP(1).then(t=>{   // show the cover as soon as it arrives
   pages=[...strip.querySelectorAll(':scope>svg')];
   pages.forEach((p,i)=>{p.classList.add('page');p.removeAttribute('width');p.removeAttribute('height');p.setAttribute('preserveAspectRatio','xMidYMid meet');p.style.zIndex=i===1?2:1});
   layout();
+  OPcue=setupCue();
   setupOpener();
   P=pages.map((s,j)=>j>=2?setupEra(s,j):null).filter(Boolean);
   P.forEach(measureEra);
