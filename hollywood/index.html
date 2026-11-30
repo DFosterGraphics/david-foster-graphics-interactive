@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Hollywood became five companies</title>
+<meta name="description" content="A century of mergers folded the studios and networks that built Hollywood into five owners. An interactive history, 1912–2026, by David Foster Graphics.">
+<link rel="canonical" href="https://viz.davidfostergraphics.com/hollywood/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How Hollywood became five companies">
+<meta property="og:description" content="A century of mergers folded the studios and networks that built Hollywood into five owners. Scroll the whole family tree, 1912–2026.">
+<meta property="og:url" content="https://viz.davidfostergraphics.com/hollywood/">
+<meta property="og:image" content="https://viz.davidfostergraphics.com/hollywood/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://viz.davidfostergraphics.com/hollywood/og.jpg">
+<meta name="theme-color" content="#000000">
+<style>
+/* Prototype v4, built from Dave's layered SVG exports (16x9 and 4x5).
+   Opener: cover logos hover, then turn, scale and fly into the owners column while the sign drops away.
+   Table: builds column by column; each diagram icon lights as its column draws in.
+   Eras: title, deck and spot art land first; strands draw on with a leading dot; every label, marker and callout
+   fires when its strand reaches its date; the 1948 decree flashes the five theater-owning studios.
+   Closer: strands run into the brackets, then each owner row fans out in turn, top to bottom.
+   Follow mode: click or tap a strand, label or logo to light that company and ghost the rest. */
+html,body{margin:0;background:#000;color:#EDE6DA;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+#scroller{position:relative}
+#stage{position:sticky;top:0;height:100vh;height:100svh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#frame{position:relative;overflow:hidden;background:#000}
+#strip{position:absolute;left:0;top:0;height:100%;will-change:transform}
+svg.page{position:absolute;top:0;height:100%;display:block;overflow:hidden}
+#fly{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.hit{fill:none;stroke:transparent;pointer-events:stroke;cursor:pointer}
+[data-follow],svg.closer{cursor:pointer}
+#dots{position:fixed;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:5}
+#dots button{width:10px;height:10px;border-radius:50%;border:1px solid #A39C90;background:none;padding:0;cursor:pointer}
+#dots button.on{background:#EDE6DA;border-color:#EDE6DA}
+#dots button:focus-visible,#chip button:focus-visible{outline:2px solid #00A2E5;outline-offset:3px}
+#chip,#hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:6;align-items:center;gap:10px;
+  background:#16181c;border:1px solid #2B2E34;border-radius:999px;font-size:14px;color:#EDE6DA;white-space:nowrap}
+#chip{display:none;padding:8px 8px 8px 16px}
+#chip.on{display:flex}
+#chip i{display:inline-block;width:10px;height:10px;border-radius:50%}
+#chip button{background:none;border:0;color:#A39C90;font-size:18px;line-height:1;width:32px;height:32px;border-radius:50%;cursor:pointer}
+#hint{display:flex;padding:10px 18px;color:#A39C90;opacity:0;transition:opacity .5s;pointer-events:none}
+#hint.on{opacity:1}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#A39C90;font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-aspect-ratio:1/1){#dots{display:none}#chip,#hint{font-size:13px}}
+</style></head><body>
+<div id="load">Loading…</div>
+<noscript><div style="max-width:760px;margin:40px auto;padding:0 20px;font:16px/1.5 Helvetica,Arial,sans-serif;color:#EDE6DA"><img src="og.jpg" alt="How Hollywood became five companies" style="width:100%;height:auto"><p>This interactive needs JavaScript. A century of mergers folded the studios and networks that built Hollywood into five owners: Sony, Amazon, Skydance, Comcast and Disney, with Netflix outside the family tree.</p></div></noscript>
+<div id="scroller"><div id="stage"><div id="frame"><div id="strip"></div><svg id="fly"></svg></div></div></div>
+<div id="dots"></div>
+<div id="chip" role="status"><i></i><span></span><button aria-label="Stop following">×</button></div>
+<div id="hint" aria-hidden="true"></div>
+<div class="sr" id="srtext"></div>
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const DESK=innerWidth/innerHeight>1.05, FMT=DESK?'d':'m', PW=DESK?1600:1080, PH=DESK?900:1350, N=10;
+const STEP=1.5, HOLD=0.66, ENTER=0.22, LAG=6, RAMP=PW*0.06;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NAMES={columbia:'Columbia',mgm:'MGM',ua:'United Artists',warner:'Warner Bros.',hbo:'HBO',cbs:'CBS',paramount:'Paramount',universal:'Universal',nbc:'NBC',abc:'ABC',rko:'RKO',disney:'Disney',fox:'Fox',netflix:'Netflix'};
+const COLORS={columbia:'#F2902E',mgm:'#9A7FEA',ua:'#CDBEF5',warner:'#7A95F0',hbo:'#93DBF9',cbs:'#3B93D6',paramount:'#00A2E5',universal:'#36B87C',nbc:'#A4E2BF',abc:'#F291D3',rko:'#9AA1AB',disney:'#D63AAE',fox:'#C85AA2',netflix:'#F2405A'};
+const DECREE=['paramount','mgm','warner','fox','rko'];
+const OWNERS=[['Sony','#F2902E'],['Amazon','#9A7FEA'],['Skydance','#00A2E5'],['Comcast','#36B87C'],['Disney','#D63AAE'],['Netflix','#F2405A']];
+let focusSet=new Set(),rowStrands=[],strandRow={};
+const LABELS=['Cover','Who owns Hollywood?','1912–1926','1926–1948','1948–1966','1966–1985','1985–2000','2000–2016','2016–2026','Five owners and Netflix'];
+const GRAYS=['#A39C90','#FFFFFF','#EDE6DA'];
+const $=id=>document.getElementById(id);
+const strip=$('strip'),frame=$('frame'),scroller=$('scroller'),dots=$('dots'),fly=$('fly'),chip=$('chip'),hint=$('hint');
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x, ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eo=t=>1-Math.pow(1-t,3);
+const slot=i=>i<=1?0:i-1;
+let pages=[],P=[],W=0,focus=null,locked=null,cur=0;
+
+function layout(){
+  const vw=innerWidth,vh=innerHeight,h=Math.min(vh,vw*PH/PW),w=h*PW/PH;
+  frame.style.width=w+'px';frame.style.height=h+'px';
+  pages.forEach((p,i)=>{p.style.left=(slot(i)*w)+'px';p.style.width=w+'px'});
+  fly.setAttribute('viewBox',`0 0 ${PW} ${PH}`);
+  scroller.style.height=(vh*(STEP*(N-1)+STEP*0.75+1))+'px';W=w;
+}
+function bb(svg,el){const r=el.getBoundingClientRect(),s=svg.getBoundingClientRect(),k=PW/s.width;return{x:(r.left-s.left)*k,y:(r.top-s.top)*k,w:r.width*k,h:r.height*k}}
+function toDOM(m){return {a:m.a,b:m.b,c:m.c,d:m.d,e:m.e,f:m.f}}
+const mul=(m,n)=>({a:m.a*n.a+m.c*n.b,b:m.b*n.a+m.d*n.b,c:m.a*n.c+m.c*n.d,d:m.b*n.c+m.d*n.d,e:m.a*n.e+m.c*n.f+m.e,f:m.b*n.e+m.d*n.f+m.f});
+const inv=m=>{const D=m.a*m.d-m.b*m.c;return{a:m.d/D,b:-m.b/D,c:-m.c/D,d:m.a/D,e:(m.c*m.f-m.d*m.e)/D,f:(m.b*m.e-m.a*m.f)/D}};
+const T=(x,y)=>({a:1,b:0,c:0,d:1,e:x,f:y}),R=r=>({a:Math.cos(r),b:Math.sin(r),c:-Math.sin(r),d:Math.cos(r),e:0,f:0}),S=k=>({a:k,b:0,c:0,d:k,e:0,f:0});
+const mstr=m=>`matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`;
+function rel(svg,el){return svg.getCTM().inverse().multiply(el.getCTM())}
+function app(m,x,y){return[x*m.a+y*m.c+m.e,x*m.b+y*m.d+m.f]}
+const L=(svg,name)=>[...svg.querySelectorAll(`[data-layer="${name}"]`)];
+function wrap(el){const g=document.createElementNS(NS,'g');el.parentNode.insertBefore(g,el);g.appendChild(el);return g}
+function kids(el){return [...el.children].filter(c=>!['defs','title','desc','clipPath','mask'].includes(c.tagName))}
+function unwrap1(el){while(kids(el).length===1&&kids(el)[0].tagName==='g')el=kids(el)[0];return el}
+function isWrapper(c,layer){const id=(c.id||'').replace(/^[dm]\d+-/,'');return c.tagName==='g'&&(kids(c).length===1&&kids(c)[0].tagName==='g'||id.startsWith(layer)||/slots|panel|final|fan|strands/.test(id))}
+function colorOf(el){const s=el.outerHTML.match(/(?:fill|stroke):\s*(#[0-9a-fA-F]{6})/g)||[];
+  for(const m of s){const c=m.slice(-7).toUpperCase();if(![...GRAYS,'#000000','#2B2E34','#3A332A','#857560'].includes(c))return c}return null}
+function strandOfColor(c){return c?(Object.entries(COLORS).find(([k,v])=>v===c)||[])[0]||null:null}
+function defsOf(svg){return svg.querySelector('defs')||svg.insertBefore(document.createElementNS(NS,'defs'),svg.firstChild)}
+function clipRect(svg,id,x,y,h){const cp=document.createElementNS(NS,'clipPath');cp.id=id;cp.setAttribute('clipPathUnits','userSpaceOnUse');
+  const r=document.createElementNS(NS,'rect');r.setAttribute('x',x);r.setAttribute('y',y);r.setAttribute('height',h);r.setAttribute('width',0);cp.appendChild(r);defsOf(svg).appendChild(cp);return r}
+function yAt(s,x){const xs=s.xs;if(x<xs[0][0]-2)return xs[0][0]-x<PW*0.3?xs[0][2]:null;if(x>xs[xs.length-1][0]+2)return null;for(let k=1;k<xs.length;k++)if(xs[k][0]>=x)return xs[k][2];return xs[xs.length-1][2]}
+function lenAt(s,x){const xs=s.xs;if(x<=xs[0][0])return 0;for(let k=1;k<xs.length;k++){if(xs[k][0]>=x){const a=xs[k-1],b=xs[k],f=(x-a[0])/((b[0]-a[0])||1);return a[1]+(b[1]-a[1])*f}}return s.L}
+function sample(svg,p){const L=p.getTotalLength(),n=Math.max(30,Math.ceil(L/18)),m=rel(svg,p),xs=[];
+  for(let k=0;k<=n;k++){const q=p.getPointAtLength(L*k/n),a=app(m,q.x,q.y);xs.push([a[0],L*k/n,a[1]])}
+  const rev=xs[0][0]>xs[n][0]+1;
+  if(rev)xs.forEach(r=>r[1]=L-r[1]);   // length measured from the left end
+  return {L,rev,xs:xs.sort((a,b)=>a[0]-b[0])}}
+function nearestStrand(pg,x,y,tol){let best=null,d=tol;pg.strands.forEach(s=>{const yy=yAt(s,x);if(yy==null)return;const dd=Math.abs(yy-y);if(dd<d){d=dd;best=s}});return best}
+function setDash(e,len,L,fromEnd){e.style.visibility=len>0.3?'':'hidden';if(fromEnd){e.style.strokeDasharray=`${len} ${L+1}`;e.style.strokeDashoffset=`${-(L-len)}`}else e.style.strokeDasharray=`${len} ${L+1}`}
+// thin stroked lines inside an element: their two ends in page space
+function leaderEnds(svg,el){const out=[];
+  el.querySelectorAll('line,polyline,path').forEach(e=>{if(!e.getTotalLength)return;const cs=getComputedStyle(e);
+    if(cs.stroke==='none'||(cs.fill&&cs.fill!=='none'&&cs.fill!=='rgba(0, 0, 0, 0)'))return;if(parseFloat(cs.strokeWidth)>3)return;
+    const L=e.getTotalLength();if(L<12)return;const m=rel(svg,e),a=e.getPointAtLength(0),z=e.getPointAtLength(L);out.push({e,L,A:app(m,a.x,a.y),Z:app(m,z.x,z.y)})});
+  return out}
+
+/* ---------- era pages (founders through closer) ---------- */
+function setupEra(svg,j){
+  const pg={j,svg,strands:[],lines:[],bands:[],units:[],callouts:[],closer:j===N-1};
+  svg.querySelectorAll('[data-strand],[data-line]').forEach(p=>{
+    if(!p.getTotalLength)return;const s=sample(svg,p);s.p=p;s.name=p.dataset.strand||p.dataset.line;
+    p.style.strokeDasharray=`0 ${s.L+1}`;
+    const w=parseFloat(getComputedStyle(p).strokeWidth)||8;
+    const isStrand=!!p.dataset.strand&&(!pg.closer||s.xs[0][0]<PW*0.12);
+    if(isStrand){
+      if(pg.closer)p.style.strokeLinecap='butt';
+      if(!pg.closer){const dot=document.createElementNS(NS,'circle');dot.setAttribute('class','ldot');dot.setAttribute('r',w*0.85);dot.setAttribute('fill',COLORS[s.name]||'#fff');dot.style.opacity=0;
+        if(p.getAttribute('transform'))dot.setAttribute('transform',p.getAttribute('transform'));p.parentNode.insertBefore(dot,p.nextSibling);s.dot=dot}
+      if(!pg.closer){const hit=p.cloneNode(false);hit.removeAttribute('style');hit.setAttribute('class','hit');hit.setAttribute('stroke-width',w*3.2);
+      delete hit.dataset.strand;hit.dataset.follow=s.name;p.parentNode.insertBefore(hit,p.nextSibling)}
+      pg.strands.push(s);
+    }else pg.lines.push(s);
+  });
+  pg.strands.slice().sort((a,b)=>a.xs[0][2]-b.xs[0][2]).forEach((s,k)=>s.lag=k*LAG);
+  // owner bands ride with their strand
+  L(svg,'owner-bands').forEach(layer=>{
+    const flat=[];(function walk(el){kids(el).forEach(c=>{if(isWrapper(c,'owner-bands')||(c.tagName==='g'&&/band-o_/.test(c.id)&&kids(c).length>1&&kids(c).every(k=>k.tagName==='g')))walk(c);else flat.push(c)})})(layer);
+    flat.forEach(el=>{const g=wrap(el);const r=clipRect(svg,`${FMT}b${j}-${pg.bands.length}`,-50,-50,PH+100);g.setAttribute('clip-path',`url(#${FMT}b${j}-${pg.bands.length})`);pg.bands.push({g,r,el})});
+  });
+  // callouts: one unit per group; loose leader lines join the nearest group
+  L(svg,'callouts').forEach(layer=>{
+    const items=[];(function walk(el){kids(el).forEach(c=>{if(c.tagName==='g'&&isWrapper(c,'callouts'))walk(c);else items.push(c)})})(layer);
+    items.filter(c=>c.tagName==='g').forEach(g=>pg.callouts.push({g,extra:[]}));
+    items.filter(c=>c.tagName!=='g').forEach(l=>{if(!pg.callouts.length){pg.callouts.push({g:null,extra:[l]});return}
+      const lb=bb(svg,l);let best=pg.callouts[0],d=1e9;pg.callouts.forEach(c=>{if(!c.g)return;const b=bb(svg,c.g);const dx=Math.max(0,b.x-(lb.x+lb.w),lb.x-(b.x+b.w)),dy=Math.max(0,b.y-(lb.y+lb.h),lb.y-(b.y+b.h));if(dx+dy<d){d=dx+dy;best=c}});best.extra.push(l)});
+  });
+  // markers that sit on the strands (start dots, merger rings) arrive with their strand
+  L(svg,'strands').forEach(layer=>layer.querySelectorAll('circle,ellipse').forEach(c=>{if(c.classList.contains('ldot'))return;pg.units.push({el:c,layer:'marker'})}));
+  // everything else
+  let root=svg;while(kids(root).filter(g=>g.tagName==='g').length===1&&!kids(root).find(g=>g.tagName==='g').dataset.layer)root=kids(root).find(g=>g.tagName==='g');
+  const layers=kids(root).filter(g=>g.tagName==='g').map(g=>[g.dataset.layer||(g.id||'').replace(/^[dm]\d+-/,''),g])
+    .filter(([n])=>!['background','strands','owner-bands','callouts','strands-2'].includes(n));
+  layers.forEach(([name,layer])=>[layer].forEach(layer=>{
+    (function walk(el,depth){kids(el).forEach(c=>{
+      if(c.matches('[data-strand],[data-line],.hit,.ldot'))return;
+      if(c.querySelector('[data-strand],[data-line]')){walk(c,depth+1);return}
+      if(c.tagName==='g'&&depth<4&&isWrapper(c,name)&&kids(c).some(k=>k.tagName==='g')){walk(c,depth+1);return}
+      if(c.tagName==='g'&&kids(c).length>1&&kids(c).every(k=>/dasharray/.test(k.getAttribute('style')||''))){walk(c,depth+1);return}
+      pg.units.push({el:c,layer:name});
+    })})(layer,0);
+  }));
+  return pg;
+}
+function measureEra(pg){
+  const svg=pg.svg,tol=PH*0.035;
+  pg.bands.forEach(b=>{const r=bb(svg,b.el);const s=nearestStrand(pg,r.x+Math.min(r.w/2,30),r.y+r.h/2,PH*0.06);b.s=s;b.lag=s?s.lag:LAG*6;b.x=r.x});
+  pg.units.forEach(u=>{
+    if(!u.w){u.w=wrap(u.el);u.w.style.opacity=0}
+    const r=bb(svg,u.el);u.x=r.x;u.y=r.y+r.h/2;u.r=r;u.wipe=false;
+    const col=colorOf(u.el);
+    // spot art and era icons land with the title
+    if(['era-headers','header','decks','legend'].includes(u.layer)||(['art','icons'].includes(u.layer)&&(!col))){u.x=-1;u.lag=0;u.name=null;u.atTitle=true;return}
+    // anchored by a thin line that touches a strand: fire at that point
+    let s=null,ax=null;
+    if(u.layer!=='marker')for(const l of leaderEnds(svg,u.el)){for(const P of [l.A,l.Z]){const t=nearestStrand(pg,P[0],P[1],PH*0.03);if(t&&Math.abs(yAt(t,P[0])-P[1])<PH*0.03){s=t;ax=P[0];break}}if(s)break}
+    if(!s){s=nearestStrand(pg,r.x+r.w*(u.layer==='marker'?0.5:0)+2,u.y,tol)||nearestStrand(pg,r.x+4,r.y+r.h+tol*0.3,tol)}
+    if(ax!=null)u.x=ax;else if(u.layer==='marker')u.x=r.x+r.w/2;
+    const byCol=u.layer==='logos'?strandOfColor(col):null;
+    if(byCol){const t=pg.strands.find(q=>q.name===byCol);if(t&&!s)s=t;if(t&&s&&s.name!==byCol)s=t}
+    u.s=s;u.lag=s?s.lag:0;u.name=byCol||(s?s.name:strandOfColor(col));
+    if(u.name&&['strand-labels','logos','marker'].includes(u.layer)&&!pg.closer)u.w.dataset.follow=u.name;
+    // long dotted leaders wipe in instead of fading
+    if(/dasharray/.test(u.el.outerHTML)&&r.w>PW*0.06&&r.h<PH*0.12){u.wipe=true;u.clip=clipRect(svg,`${FMT}w${pg.j}-${Math.round(r.x)}-${Math.round(r.y)}`,r.x-4,r.y-20,r.h+40);u.w.setAttribute('clip-path',`url(#${u.clip.parentNode.id})`)}
+  });
+  pg.callouts.forEach(c=>{
+    const ends=[];if(c.g)ends.push(...leaderEnds(svg,c.g));c.extra.forEach(e=>ends.push(...leaderEnds(svg,e.tagName==='g'?e:{querySelectorAll:()=>[e]})));
+    c.lead=[];let anchor=null;
+    ends.forEach(l=>{const sA=nearestStrand(pg,l.A[0],l.A[1],PH*0.04),sZ=nearestStrand(pg,l.Z[0],l.Z[1],PH*0.04);
+      const dA=sA?Math.abs(yAt(sA,l.A[0])-l.A[1]):1e9,dZ=sZ?Math.abs(yAt(sZ,l.Z[0])-l.Z[1]):1e9;
+      const fromEnd=dZ<dA,P=fromEnd?l.Z:l.A,s=fromEnd?sZ:sA;c.lead.push({e:l.e,L:l.L,fromEnd});
+      const vert=Math.abs(l.A[1]-l.Z[1])>Math.abs(l.A[0]-l.Z[0])?0:1;   // vertical leaders win over horizontal rules
+      const score=vert*1000+Math.min(dA,dZ);
+      if(s&&(!anchor||score<anchor.d))anchor={s,x:P[0],d:score}});
+    const r=c.g?bb(svg,c.g):bb(svg,c.extra[0]);
+    if(!anchor){const mk=pg.units.filter(u=>u.layer==='marker'&&u.r&&u.r.x>r.x-20&&u.r.x<r.x+r.w+20&&Math.abs((u.r.y+u.r.h/2)-(r.y+r.h/2))<PH*0.07);
+      if(mk.length){const m=mk[0];anchor={s:m.s,x:m.x,d:0};c.marker=m}}
+    c.s=anchor?anchor.s:null;c.x=anchor?anchor.x:-1;c.lag=c.s?c.s.lag:0;c.name=c.s?c.s.name:null;   // no leader: fire as the era opens
+    c.decree=pg.j===4&&!anchor;if(c.decree)c.x=PW*0.18;
+    const lset=new Set(c.lead.map(l=>l.e));c.text=[];
+    const split=el=>kids(el).forEach(k=>{if(lset.has(k))return;if([...lset].some(l=>k.contains(l)))split(k);else c.text.push(k)});
+    if(c.g)split(c.g);c.extra.forEach(e=>{if(!lset.has(e))c.text.push(e)});
+    c.lead.forEach(l=>setDash(l.e,0,l.L));c.text.forEach(t=>t.style.opacity=0);
+  });
+  if(pg.closer)measureCloser(pg);
+}
+/* closer rows: each owner's bracket pair defines a row */
+function measureCloser(pg){
+  const svg=pg.svg;const br=[];
+  pg.lines.forEach(s=>{const r=bb(svg,s.p);s.r=r;s.bracket=r.h>PH*0.05&&r.w<PW*0.03;if(s.bracket)br.push(r)});
+  const rows=[];br.sort((a,b)=>a.y-b.y).forEach(r=>{const hit=rows.find(w=>Math.abs(w.y-r.y)<10);if(hit){hit.x=Math.min(hit.x,r.x);hit.xr=Math.max(hit.xr,r.x+r.w)}else rows.push({y:r.y,h:r.h,x:r.x,xr:r.x+r.w})});
+  pg.rows=rows;pg.bx=rows.length?Math.min(...rows.map(r=>r.x)):PW*0.2;
+  const rowOf=y=>{let k=0,d=1e9;rows.forEach((w,i)=>{const c=w.y+w.h/2,lo=w.y-PH*0.03,hi=w.y+w.h+PH*0.03;const dd=y<lo?lo-y:y>hi?y-hi:0;if(dd<d||(dd===d&&Math.abs(y-c)<Math.abs(y-(rows[k].y+rows[k].h/2)))){d=dd;k=i}});return k};
+  pg.lines.forEach(s=>{s.row=rowOf(s.r.y+s.r.h/2)});
+  // grow each row to cover its fan lines, so the sub-brand names land in the right row
+  pg.lines.forEach(s=>{const w=rows[s.row];if(!w||s.r.x<pg.bx)return;const y0=Math.min(w.y,s.r.y),y1=Math.max(w.y+w.h,s.r.y+s.r.h);w.y=y0;w.h=y1-y0});
+  const rowOf2=y=>{let k=0,d=1e9;rows.forEach((w,i)=>{const dd=y<w.y?w.y-y:y>w.y+w.h?y-(w.y+w.h):0;if(dd<d){d=dd;k=i}});return k};
+  pg.rowOf=rowOf2;rowStrands=rows.map(()=>[]);
+  pg.strands.forEach(s=>{const e=s.xs[s.xs.length-1];s.row=rowOf(e[2]);if(!rowStrands[s.row].includes(s.name))rowStrands[s.row].push(s.name);strandRow[s.name]=s.row});
+  pg.svg.classList.add('closer');
+  pg.units.forEach(u=>{u.row=rowOf2(u.y);if(u.atTitle||u.x<pg.bx-10&&u.layer!=='logos')u.row=-1});
+}
+function closerRender(pg,c){
+  const fr=focus==null?null:focus.startsWith('row:')?+focus.slice(4):(strandRow[focus]??null);
+  const dimR=k=>fr!=null&&k!==fr&&k!==-1?0.13:1;
+  // each owner row in turn: bracket and logo arrive, its strands run in from the left, then it fans out
+  const rp=k=>clamp((c-(0.04+k*0.12))/0.38);
+  const bxr=k=>(pg.rows[k]&&pg.rows[k].xr)||pg.bx+PW*0.2;
+  const rx=k=>{const p=rp(k);if(p<=0)return -1e4;if(p<0.3)return bxr(k)+12;return bxr(k)+12+(PW-bxr(k)+40)*eo((p-0.3)/0.7)};
+  const blockOn=(k,x)=>x<bxr(k)+14?clamp(rp(k)/0.12):null;   // owner block: brackets + logo fade in first
+  pg.strands.forEach(s=>{const p=clamp((rp(s.row)-0.06)/0.26);const x=s.xs[0][0]+(pg.bx-s.xs[0][0]+20)*eo(p);const len=p>0?lenAt(s,x):0;
+    if(s.len!==len){s.len=len;setDash(s.p,len,s.L,s.rev)}s.p.style.opacity=dimR(s.row)});
+  pg.lines.forEach(s=>{const b=s.bracket?blockOn(s.row,s.r.x):null;let len;
+    if(s.r.x<pg.bx-5){const p=clamp((rp(s.row)-0.06)/0.26);len=p>0?lenAt(s,s.xs[0][0]+(pg.bx-s.xs[0][0]+20)*eo(p)):0;s.p.style.opacity=dimR(s.row)}
+    else if(b!=null){len=b>0?s.L:0;s.p.style.opacity=b*dimR(s.row)}else{len=lenAt(s,rx(s.row));s.p.style.opacity=dimR(s.row)}
+    if(s.len!==len){s.len=len;setDash(s.p,len,s.L,s.rev)}});
+  pg.units.forEach(u=>{
+    if(u.row===-1){u.w.style.opacity=clamp(c/0.08);return}
+    const x=rx(u.row);
+    const bo=blockOn(u.row,u.x);
+    if(bo!=null&&!u.wipe){u.w.style.opacity=bo*dimR(u.row);u.w.setAttribute('transform',bo<1?`translate(0 ${(1-eo(bo))*8})`:'');if(bo<1||u.layer!=='logos'||reduce)return}
+    if(u.wipe){u.clip.setAttribute('width',Math.max(0,x-u.r.x+4));u.w.style.opacity=(x>u.r.x?1:0)*dimR(u.row);return}
+    const p=clamp((x-u.x)/(RAMP*0.8));u.w.style.opacity=p*dimR(u.row);
+    // once the whole panel has landed, the logos drift gently, like the cover
+    let tf=p<1?`translate(0 ${(1-eo(p))*8})`:'';
+    if(u.layer==='logos'&&p>=1&&!reduce){const a=clamp((c-0.97)/0.03),ph=u.x*0.013+u.y*0.021,t=performance.now();
+      const k=PW/Math.max(1,W),dx=Math.sin(t*0.0011+ph)*2.5*k*a,dy=Math.sin(t*0.0016+ph*1.3)*3.5*k*a,r=Math.sin(t*0.0009+ph)*1.2*a,cx=u.r.x+u.r.w/2,cy=u.y;
+      if(a>0)tf=`translate(${dx} ${dy}) rotate(${r} ${cx} ${cy})`}
+    u.w.setAttribute('transform',tf);
+  });
+}
+function renderEra(pg,fx,c){
+  if(pg.closer)return closerRender(pg,c);
+  const dim=n=>focus&&!focusSet.has(n)?0.13:1;
+  const lk=clamp((PW+20-fx)/(PW*0.3));   // the stagger closes up as the era finishes, so every line ends flush
+  let flash=0;const dc=pg.callouts.find(c=>c.decree);
+  if(dc){const t=(fx-PW*0.3)/(PW*0.4);flash=t>0&&t<1?Math.sin(Math.PI*t):0}
+  pg.strands.forEach(s=>{
+    const len=lenAt(s,fx-s.lag*lk);
+    if(s.len!==len){s.len=len;setDash(s.p,len,s.L,s.rev)}
+    const live=len>0.5&&len<s.L-0.5&&fx-s.lag*lk<PW-2;
+    let o=dim(s.name),f='';
+    if(flash){if(DECREE.includes(s.name))f=`brightness(${1+0.5*flash}) drop-shadow(0 0 ${7*flash}px ${COLORS[s.name]})`;else o*=1-0.45*flash}
+    s.p.style.opacity=o;s.p.style.filter=f;
+    if(s.dot){s.dot.style.opacity=live?o:0;if(live){const q=s.p.getPointAtLength(s.rev?s.L-len:len);s.dot.setAttribute('cx',q.x);s.dot.setAttribute('cy',q.y)}}
+  });
+  pg.lines.forEach(s=>{const lag=(pg.strands.find(t=>t.name===s.name)||{lag:0}).lag*lk;const len=lenAt(s,fx-lag);if(s.len!==len){s.len=len;setDash(s.p,len,s.L,s.rev)}s.p.style.opacity=dim(s.name)});
+  pg.bands.forEach(b=>{b.r.setAttribute('width',Math.max(0,fx-b.lag*lk+50));let o=dim(b.s&&b.s.name);if(flash&&b.s&&!DECREE.includes(b.s.name))o*=1-0.45*flash;b.g.style.opacity=o});
+  pg.units.forEach(u=>{
+    const x=u.atTitle?0:fx-u.lag;
+    if(u.wipe){u.clip.setAttribute('width',Math.max(0,x-u.r.x+4));u.w.style.opacity=(x>u.r.x?1:0)*dim(u.name);return}
+    const p=u.atTitle?clamp((fx+40)/(RAMP*1.2)):clamp((x-u.x)/RAMP);
+    const o=p*(u.atTitle?1:u.name?dim(u.name):focus?0.35:1);
+    const key=o.toFixed(3)+'|'+p.toFixed(3);if(u.k===key)return;u.k=key;
+    u.w.style.opacity=o;u.w.setAttribute('transform',p<1?`translate(0 ${(1-eo(p))*10})`:'')});
+  pg.callouts.forEach(c=>{const p=clamp((fx-c.lag-c.x)/(RAMP*1.6));const lp=c.lead.length?clamp(p/0.45):1,tp=c.lead.length?clamp((p-0.35)/0.65):p;
+    const o=c.name?dim(c.name):focus?0.35:1;
+    c.lead.forEach(l=>{setDash(l.e,l.L*eo(lp),l.L,l.fromEnd);l.e.style.opacity=o});
+    c.text.forEach(t=>t.style.opacity=tp*o)});
+}
+
+/* ---------- opener: cover + table ---------- */
+let OP=null;
+function decomp(m){const sx=Math.hypot(m.a,m.b),th=Math.atan2(m.b,m.a),sy=(m.a*m.d-m.b*m.c)/sx;return{sx,sy,th}}
+function setupOpener(){
+  const cov=pages[0],tab=pages[1],o={cov,tab};
+  o.sign=L(cov,'opening-art').map(wrap);
+  o.covText=[...L(cov,'opening-panel'),...L(cov,'decks')];
+  o.covLogos=L(cov,'logos').flatMap(l=>kids(unwrap1(l)));
+  L(tab,'background').forEach(b=>b.style.opacity=0);
+  const ownersL=L(tab,'owners')[0];
+  o.owners=ownersL?kids(unwrap1(ownersL)).map(el=>({el})):[];
+  o.owners.forEach(w=>{w.r=bb(tab,w.el);w.c=colorOf(w.el)});o.owners.sort((a,b)=>a.r.y-b.r.y);
+  // diagram icons: top one is the owner tower, then studio camera (left) and network TV (right)
+  const diag=L(tab,'owner-diagram');
+  // split the diagram until we have its separate icons (tower, camera, TV), whatever the grouping
+  const gray=e=>/a39c90/i.test(e.outerHTML)&&!/dasharray/.test(e.getAttribute('style')||'');
+  let icons=diag.slice();
+  for(let it=0;it<8&&icons.length<3;it++){
+    icons.sort((a,b)=>kids(b).filter(gray).length-kids(a).filter(gray).length);
+    const big=icons.find(e=>e.tagName==='g'&&kids(e).filter(gray).length>0);if(!big)break;
+    const parts=kids(big).filter(gray);icons.splice(icons.indexOf(big),1,...parts);
+  }
+  const ir=icons.map(e=>({e,r:bb(tab,e)}));ir.sort((a,b)=>a.r.y-b.r.y);
+  const top=ir[0],rest=ir.slice(1).sort((a,b)=>a.r.x-b.r.x);
+  o.icons=[top,rest[0],rest[rest.length-1]].filter(Boolean).map(i=>({w:wrap(i.e),r:i.r}));
+  const labs=L(tab,'table_labels').flatMap(l=>kids(unwrap1(l)));
+  o.labels=labs.filter(e=>e.tagName==='g').map(e=>({e,r:bb(tab,e)})).sort((a,b)=>a.r.x-b.r.x);
+  o.tableRule=labs.filter(e=>e.tagName!=='g');
+  o.statics=[...L(tab,'heading'),...L(tab,'header'),...diag];
+  const isDiag=e=>diag.some(d=>d.contains(e));
+  const rules=[...tab.querySelectorAll('path,line,polyline')].filter(e=>!isDiag(e)&&getComputedStyle(e).stroke!=='none'&&getComputedStyle(e).strokeDasharray!=='none');
+  const owned=new Set(o.owners.map(w=>w.el));
+  let targets=[...L(tab,'studios'),...L(tab,'networks')].flatMap(l=>kids(unwrap1(l)));
+  if(!targets.length)targets=L(tab,'logos').flatMap(l=>kids(l));
+  targets=targets.filter(t=>![...owned].some(ow=>ow.contains(t)||t.contains(ow)));
+  o.ownerRight=Math.max(...o.owners.map(w=>w.r.x+w.r.w));
+  o.netX=o.labels[2]?o.labels[2].r.x-10:PW*0.7;
+  o.studX=o.labels[1]?o.labels[1].r.x-10:PW*0.45;
+  o.sweep=clipRect(tab,`${FMT}tsweep`,o.ownerRight-6,-20,PH+40);
+  rules.forEach(e=>{const g=wrap(e);g.setAttribute('clip-path',`url(#${FMT}tsweep)`)});
+  o.targets=targets.map(t=>{const r=bb(tab,t);t.style.opacity=0;return{el:t,x:r.x}});
+  // pair cover logos with table owners by colour
+  const used=new Set();
+  o.pairs=o.covLogos.map(cl=>{const c=colorOf(cl);let w=o.owners.find(w=>!used.has(w)&&w.c&&c&&w.c===c);if(!w)w=o.owners.find(w=>!used.has(w));if(w)used.add(w);return{cl,w}}).filter(p=>p.w);
+  o.pairs.forEach((p,k)=>{
+    // Illustrator bakes rotation into the paths, so read the tilt from the artwork itself
+    const pts=[];
+    p.cl.querySelectorAll('path,polygon,polyline,line,rect,circle,ellipse,image').forEach(e=>{const m=rel(cov,e);
+      if(e.tagName==='image'){const x=+e.getAttribute('x')||0,y=+e.getAttribute('y')||0,w=+e.getAttribute('width'),h=+e.getAttribute('height');[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach(q=>pts.push(app(m,q[0],q[1])));return}
+      if(!e.getTotalLength)return;const L=e.getTotalLength();const n=Math.min(60,Math.max(6,Math.ceil(L/8)));for(let i=0;i<n;i++){const q=e.getPointAtLength(L*i/n);pts.push(app(m,q.x,q.y))}});
+    for(let i=pts.length-1;i>=0;i--)if(!isFinite(pts[i][0])||!isFinite(pts[i][1]))pts.splice(i,1);
+    if(pts.length<4){const bx=p.cl.getBBox(),m=rel(cov,p.cl);[[bx.x,bx.y],[bx.x+bx.width,bx.y],[bx.x,bx.y+bx.height],[bx.x+bx.width,bx.y+bx.height]].forEach(q=>pts.push(app(m,q[0],q[1])))}
+    const mx=pts.reduce((a,q)=>a+q[0],0)/pts.length,my=pts.reduce((a,q)=>a+q[1],0)/pts.length;
+    let sxx=0,syy=0,sxy=0;pts.forEach(q=>{const dx=q[0]-mx,dy=q[1]-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy});
+    let th=0.5*Math.atan2(2*sxy,sxx-syy);if(th>Math.PI/2)th-=Math.PI;if(th<-Math.PI/2)th+=Math.PI;
+    if(Math.abs(th)>Math.PI/4)th=0;   // tall marks: treat as upright
+    const ux=Math.cos(th),uy=Math.sin(th);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+    pts.forEach(q=>{const dx=q[0]-mx,dy=q[1]-my,uu=dx*ux+dy*uy,vv=-dx*uy+dy*ux;u0=Math.min(u0,uu);u1=Math.max(u1,uu);v0=Math.min(v0,vv);v1=Math.max(v1,vv)});
+    const um=(u0+u1)/2,vm=(v0+v1)/2,c0=[mx+um*ux-vm*uy,my+um*uy+vm*ux],w0=u1-u0,h0=v1-v0;
+    const tr=p.w.r,s1=Math.min(tr.w/w0,tr.h/h0),c1=[tr.x+tr.w/2,tr.y+tr.h/2];
+    Object.assign(p,{th,c0,c1,s1,phase:k*1.7,base:toDOM(rel(cov,p.cl.parentNode))});
+    const g=document.createElementNS(NS,'g');g.appendChild(p.cl.cloneNode(true));g.style.opacity=0;fly.appendChild(g);p.g=g;
+    p.covW=wrap(p.cl);
+  });
+  o.statics.forEach(s=>s.style.opacity=0);o.owners.forEach(w=>w.el.style.opacity=0);
+  o.labels.forEach(l=>l.e.style.opacity=0);o.tableRule.forEach(r=>r.style.opacity=0);
+  OP=o;
+}
+function pose(p,qf,bob){
+  // move the logo's centre, turn it level, scale it to the table slot
+  const r=-p.th*qf+bob[2],k=1+(p.s1-1)*qf;
+  const cx=p.c0[0]+(p.c1[0]-p.c0[0])*qf+bob[0],cy=p.c0[1]+(p.c1[1]-p.c0[1])*qf+bob[1];
+  return mul(mul(mul(mul(T(cx,cy),R(r)),S(k)),T(-p.c0[0],-p.c0[1])),p.base);
+}
+function bobOf(p,t,amp){const k=Math.max(1,PW/Math.max(1,W)*0.75);return[Math.sin(t*0.0011+p.phase)*3*k*amp,Math.sin(t*0.0016+p.phase*1.3)*5*k*amp,Math.sin(t*0.0009+p.phase)*0.012*amp]}
+function renderOpener(t,now){
+  const o=OP;if(!o)return;
+  const u0=t<1?clamp(t):1,q=clamp((u0-0.18)/0.74);
+  const b=t<1?0:clamp((t-1)/HOLD);
+  const qs=ease(clamp(q/0.55));
+  o.sign.forEach(g=>{g.setAttribute('transform',`translate(0 ${qs*PH*0.55})`);g.style.opacity=1-qs});
+  o.covText.forEach(e=>e.style.opacity=1-clamp(q/0.3));
+  const qf=ease(clamp((q-0.06)/0.8)),amp=1-clamp(q/0.5);
+  o.pairs.forEach(p=>{
+    const bob=bobOf(p,now,reduce?0:1);
+    if(q<=0){p.g.style.opacity=0;p.covW.style.opacity=1;
+      // idle hover on the cover: the logo itself drifts a little
+      const D=mul(mul(T(p.c0[0]+bob[0],p.c0[1]+bob[1]),R(bob[2])),T(-p.c0[0],-p.c0[1]));
+      p.covW.setAttribute('transform',mstr(mul(mul(inv(p.base),D),p.base)));return}
+    p.covW.style.opacity=0;
+    const M=pose(p,qf,bob.map(v=>v*amp));p.g.setAttribute('transform',mstr(M));
+    p.g.style.opacity=q<0.92?1:1-clamp((q-0.92)/0.08);
+  });
+  o.owners.forEach(w=>w.el.style.opacity=clamp((q-0.9)/0.08));
+  L(o.tab,'background').forEach(bg=>bg.style.opacity=q>=1?1:0);
+  // heading and the diagram arrive; then the table builds one column at a time
+  o.statics.forEach(s=>s.style.opacity=clamp((q-0.45)/0.35));
+  o.tableRule.forEach(r=>r.style.opacity=clamp((q-0.6)/0.3));
+  const ph=[clamp((q-0.75)/0.25),clamp(b/0.38),clamp((b-0.48)/0.38)];
+  const glow=k=>Math.sin(Math.PI*ph[k]);
+  o.icons.forEach((ic,k)=>{const g=Math.max(0,glow(k));const s=1+0.12*g,cx=ic.r.x+ic.r.w/2,cy=ic.r.y+ic.r.h/2;
+    ic.w.setAttribute('transform',`translate(${cx} ${cy}) scale(${s}) translate(${-cx} ${-cy})`);ic.w.style.filter=g>0.01?`brightness(${1+0.7*g})`:''});
+  o.labels.forEach((l,k)=>{const p=ph[k];l.e.style.opacity=p;l.e.style.transform=`translateY(${(1-eo(p))*8}px)`});
+  const x=ph[2]>0?o.netX+(PW-o.netX)*eo(ph[2]):o.ownerRight+(o.netX-o.ownerRight)*eo(ph[1]);
+  o.sweep.setAttribute('width',Math.max(0,x-o.ownerRight+6));
+  o.targets.forEach(tg=>{tg.el.style.opacity=clamp((x-tg.x)/40)});
+}
+
+/* ---------- scroll state ---------- */
+function state(t){
+  const i=Math.min(N-1,Math.floor(t)),u=Math.min(1,t-i);
+  let cam=slot(i),fr=2;
+  if(i===0){cam=0;fr=2}
+  else if(i===1){if(u<HOLD){fr=2}else{const v=(u-HOLD)/(1-HOLD);cam=ease(v);fr=2+ENTER*v}}
+  else if(i>=N-1){fr=N-1+1}
+  else if(u<HOLD){fr=i+ENTER+(1-ENTER)*(u/HOLD)}
+  else{const v=(u-HOLD)/(1-HOLD);cam=slot(i)+ease(v);fr=i+1+(i+1===N-1?0:ENTER*v)}
+  return{i,cam,fr};
+}
+function render(t,now=performance.now()){
+  const {i,cam,fr}=state(t);
+  strip.style.transform=`translateX(${-cam*W}px)`;fly.style.transform=`translateX(${-cam*W}px)`;
+  renderOpener(t,now);
+  const cc=clamp((t-(N-2+HOLD+0.15))/0.9);
+  P.forEach(pg=>{const local=(fr-pg.j)*(PW+80)-40;
+    const key=pg.closer?cc:local;
+    if(!pg.dirty&&pg.last!==undefined&&((pg.last<-60&&key<-60)||(pg.last>PW*2&&key>PW*2))&&!pg.closer)return;
+    if(!pg.dirty&&pg.closer&&pg.last===key&&key<0.97)return;
+    pg.last=key;pg.dirty=false;renderEra(pg,local,cc)});
+  const at=t<1?0:t<1+HOLD+0.17?1:Math.min(N-1,Math.round(cam)+1);[...dots.children].forEach((b,k)=>b.classList.toggle('on',k===at));
+  // one-time hint once the founders arrive
+  const showHint=!hintUsed&&t>2.05&&t<3.4&&DESKorTouch;hint.classList.toggle('on',showHint);
+}
+let target=0,raf=0,hintUsed=false;const DESKorTouch=true;
+hint.textContent=matchMedia('(hover: hover)').matches?'Click any line or label to follow one company':'Tap any line or label to follow one company';
+function tick(now){const d=target-cur;cur=reduce||Math.abs(d)<0.0008?target:cur+d*0.14;render(cur,now);
+  const idle=(cur<0.2||cur>N-1+0.55)&&!reduce;raf=(Math.abs(target-cur)>0.0008||idle)?requestAnimationFrame(tick):0}
+function onScroll(){target=scrollY/innerHeight/STEP;if(!raf)raf=requestAnimationFrame(tick)}
+
+/* ---------- follow mode: click or tap only ---------- */
+function setFocus(n){focus=n;focusSet=new Set(n==null?[]:n.startsWith('row:')?(rowStrands[+n.slice(4)]||[]):[n]);P.forEach(pg=>{pg.dirty=true;pg.strands.forEach(s=>s.len=-1);pg.lines.forEach(s=>s.len=-1);pg.units.forEach(u=>u.k=null)});
+  chip.classList.toggle('on',!!n);if(n){const ow=n.startsWith('row:')?OWNERS[+n.slice(4)]:null;chip.querySelector('i').style.background=ow?ow[1]:COLORS[n];chip.querySelector('span').textContent='Following '+(ow?ow[0]:NAMES[n]);hintUsed=true}
+  render(cur)}
+chip.querySelector('button').onclick=()=>{locked=null;setFocus(null)};
+strip.addEventListener('click',e=>{
+  const cl=e.target.closest('svg.closer');
+  if(cl){const pg=P.find(p=>p.closer),r=cl.getBoundingClientRect(),y=(e.clientY-r.top)*PH/r.height,x=(e.clientX-r.left)*PW/r.width;
+    const top=pg.rows.length?pg.rows[0].y-PH*0.05:0,bot=pg.rows.length?pg.rows[pg.rows.length-1].y+pg.rows[pg.rows.length-1].h+PH*0.05:PH;
+    if(y>top&&y<bot){const k='row:'+pg.rowOf(y);locked=locked===k?null:k;setFocus(locked)}else if(locked){locked=null;setFocus(null)}return}
+  const f=e.target.closest('[data-follow]');if(f){locked=locked===f.dataset.follow?null:f.dataset.follow;setFocus(locked)}else if(locked){locked=null;setFocus(null)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&locked){locked=null;setFocus(null)}});
+
+/* ---------- boot ---------- */
+const getP=k=>fetch(`${FMT}/p${k}.svg`).then(r=>r.text());
+const rest=Promise.all(Array.from({length:N-1},(_,k)=>getP(k+2)));
+getP(1).then(t=>{   // show the cover as soon as it arrives
+  strip.innerHTML=t;pages=[...strip.querySelectorAll(':scope>svg')];pages[0].classList.add('page');pages[0].removeAttribute('width');pages[0].removeAttribute('height');layout();
+  const ld=$('load');if(ld)ld.style.display='none';
+  return rest}).then(txts=>{
+  strip.insertAdjacentHTML('beforeend',txts.join(''));
+  pages=[...strip.querySelectorAll(':scope>svg')];
+  pages.forEach((p,i)=>{p.classList.add('page');p.removeAttribute('width');p.removeAttribute('height');p.setAttribute('preserveAspectRatio','xMidYMid meet');p.style.zIndex=i===1?2:1});
+  layout();
+  setupOpener();
+  P=pages.map((s,j)=>j>=2?setupEra(s,j):null).filter(Boolean);
+  P.forEach(measureEra);
+  LABELS.forEach((l,k)=>{const b=document.createElement('button');b.title=l;b.setAttribute('aria-label',l);
+    b.onclick=()=>scrollTo({top:(k===0?0:k===1?1+HOLD*0.95:k===N-1?N-1+0.7:k+HOLD*0.95)*STEP*innerHeight,behavior:'smooth'});dots.appendChild(b)});
+  const ld=$('load');if(ld)ld.remove();
+  target=cur=scrollY/innerHeight/STEP;render(cur);raf=requestAnimationFrame(tick);
+  addEventListener('scroll',onScroll,{passive:true});
+  addEventListener('resize',()=>{if((innerWidth/innerHeight>1.05)!==DESK){location.reload();return}layout();P.forEach(pg=>{pg.dirty=true});render(cur)});
+  fetch('text.json').then(r=>r.json()).then(t=>{$('srtext').innerHTML=t.map((s,k)=>`<section><h2>${LABELS[k]}</h2><p>${s}</p></section>`).join('')}).catch(()=>{});
+});
+}
+</script></body></html>
